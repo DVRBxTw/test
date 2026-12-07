@@ -119,6 +119,33 @@
     background: #2b2b2b; color: #fff; font-size: 16px; font-weight: 600;
     cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.18);
   }
+  /* 交易成功畫面 */
+  .success { text-align: center; padding: 36px 24px 26px; }
+  .check {
+    width: 76px; height: 76px; margin: 0 auto 16px;
+    border-radius: 50%; background: #1f8a4c;
+    display: flex; align-items: center; justify-content: center;
+    animation: pop .35s ease-out;
+  }
+  .check svg { width: 40px; height: 40px; }
+  .check path {
+    stroke-dasharray: 40; stroke-dashoffset: 40;
+    animation: draw .35s .25s ease-out forwards;
+  }
+  @keyframes pop  { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .success-title { font-size: 22px; font-weight: 700; margin: 0 0 6px; }
+  .success-sub   { font-size: 14px; color: #888; margin: 0 0 18px; }
+  .success-amt   { font-size: 32px; font-weight: 700; margin-bottom: 18px; }
+  .success .row  { text-align: left; }
+  .secondary {
+    width: 100%; margin-top: 10px; padding: 14px;
+    font-size: 16px; font-weight: 600;
+    border: 1px solid #ddd; border-radius: 12px;
+    background: #fff; color: #333; cursor: pointer;
+  }
+  .secondary:hover { background: #f5f5f5; }
+
   .view { display: none; }
   .view.active { display: block; }
 </style>
@@ -161,6 +188,11 @@
       <p class="acct-no">072301854271</p>
     </div>
     <div class="card" id="detailCard"></div>
+  </section>
+
+  <!-- 交易成功頁 -->
+  <section id="successView" class="view">
+    <div class="card success" id="successCard"></div>
   </section>
 
   <!-- 新增明細頁 -->
@@ -344,7 +376,25 @@ function submitTransfer() {
     bank, acct, name, note, postDate: post,
   };
   txs.push(tx); save();
-  openDetail(tx.id);
+  showSuccess(tx);
+}
+
+// 新增完先顯示「交易成功」，再讓使用者選擇查看明細或回首頁
+function showSuccess(t) {
+  document.getElementById("successCard").innerHTML = `
+    <div class="check">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <p class="success-title">交易成功</p>
+    <p class="success-sub">${esc(t.type)}已完成</p>
+    <div class="success-amt ${t.amount > 0 ? "amt in" : ""}">${money(t.amount)}</div>
+    <hr class="dash">
+    <div class="row"><span class="k">交易時間</span><span class="v">${slash(t.time)}</span></div>
+    ${t.name ? `<div class="row"><span class="k">對方</span><span class="v">${esc(maskName(t.name))}</span></div>` : ""}
+    <div class="row"><span class="k">可用餘額</span><span class="v">$${balance().toLocaleString()}</span></div>
+    <button class="primary" onclick="openDetail(${t.id})">查看明細</button>
+    <button class="secondary" onclick="goList()">回到首頁</button>`;
+  show("successView", "交易結果", false);
 }
 
 function deleteTx(id) {
