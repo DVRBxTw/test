@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模擬銀行明細系統</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #e9e9ec;
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    color: #222;
+  }
+  /* 手機外框 */
+  .app {
+    max-width: 430px;
+    min-height: 100vh;
+    margin: 0 auto;
+    background: #f4f4f6;
+    position: relative;
+    padding-bottom: 90px;
+  }
+  .demo-banner {
+    background: #fff4d6;
+    color: #8a6100;
+    font-size: 12px;
+    text-align: center;
+    padding: 6px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 18px;
+    background: #f4f4f6;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+  header h1 { font-size: 18px; margin: 0; flex: 1; text-align: center; }
+  .icon-btn {
+    width: 36px; height: 36px;
+    border: none; background: none;
+    font-size: 22px; cursor: pointer; color: #333;
+    border-radius: 50%;
+  }
+  .icon-btn:hover { background: #e4e4e8; }
+  .icon-btn.hidden { visibility: hidden; }
+
+  /* 卡片 */
+  .card {
+    background: #fff;
+    border-radius: 18px;
+    margin: 0 16px 14px;
+    padding: 20px 20px;
+  }
+  .acct-name { font-size: 19px; font-weight: 700; margin: 0 0 8px; letter-spacing: .5px; }
+  .acct-no   { font-size: 15px; color: #777; margin: 0; }
+  .balance-label { font-size: 13px; color: #888; margin-top: 16px; }
+  .balance { font-size: 28px; font-weight: 700; margin-top: 2px; }
+
+  /* 篩選 */
+  .filters { display: flex; gap: 8px; margin: 4px 16px 12px; }
+  .chip {
+    border: none; border-radius: 999px;
+    padding: 7px 16px; font-size: 14px;
+    background: #fff; color: #555; cursor: pointer;
+  }
+  .chip.active { background: #2b2b2b; color: #fff; }
+
+  /* 明細列表 */
+  .date-group { font-size: 13px; color: #888; margin: 14px 22px 6px; }
+  .list { padding: 4px 0; }
+  .tx {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 20px; cursor: pointer;
+    border-bottom: 1px solid #f0f0f2;
+  }
+  .tx:last-child { border-bottom: none; }
+  .tx:hover { background: #fafafa; }
+  .tx-title { font-size: 16px; font-weight: 600; }
+  .tx-sub   { font-size: 13px; color: #999; margin-top: 3px; }
+  .amt      { font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .amt.in   { color: #1f8a4c; }
+  .empty { text-align: center; color: #999; padding: 30px 0; }
+
+  /* 明細詳情（仿截圖） */
+  .detail-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .detail-title { font-size: 20px; font-weight: 700; }
+  .detail-amt { font-size: 22px; font-weight: 700; }
+  .detail-time { font-size: 16px; color: #777; margin-top: 12px; }
+  .dash { border: none; border-top: 1.5px dashed #ddd; margin: 18px 0 6px; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; font-size: 16px; }
+  .row .k { color: #666; white-space: nowrap; }
+  .row .v { color: #555; text-align: right; line-height: 1.5; word-break: break-all; }
+
+  /* 轉帳表單 */
+  label { display: block; font-size: 14px; color: #666; margin: 14px 0 6px; }
+  input, select {
+    width: 100%; padding: 11px 12px; font-size: 16px;
+    border: 1px solid #ddd; border-radius: 10px; background: #fafafa;
+  }
+  input:focus, select:focus { outline: 2px solid #2b2b2b; outline-offset: 0; background: #fff; }
+  .error { color: #c62828; font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .primary {
+    width: 100%; margin-top: 16px; padding: 14px;
+    font-size: 16px; font-weight: 600;
+    border: none; border-radius: 12px;
+    background: #2b2b2b; color: #fff; cursor: pointer;
+  }
+  .primary:hover { background: #000; }
+  .link-btn { background: none; border: none; color: #888; font-size: 13px; cursor: pointer; text-decoration: underline; }
+
+  .fab {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    width: calc(min(430px, 100vw) - 32px);
+    padding: 15px; border: none; border-radius: 14px;
+    background: #2b2b2b; color: #fff; font-size: 16px; font-weight: 600;
+    cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.18);
+  }
+  .view { display: none; }
+  .view.active { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="demo-banner">⚠ 此為課堂練習用的模擬介面，所有帳號與交易皆為虛構資料</div>
+
+  <header>
+    <button id="backBtn" class="icon-btn hidden" onclick="goList()" aria-label="返回">‹</button>
+    <h1 id="pageTitle">帳戶明細</h1>
+    <button class="icon-btn hidden" aria-hidden="true">‹</button>
+  </header>
+
+  <!-- 列表頁 -->
+  <section id="listView" class="view active">
+    <div class="card">
+      <p class="acct-name">活期儲蓄存款</p>
+      <p class="acct-no">072301854271</p>
+      <div class="balance-label">可用餘額</div>
+      <div class="balance" id="balance">$0</div>
+    </div>
+
+    <div class="filters">
+      <button class="chip active" data-filter="all">全部</button>
+      <button class="chip" data-filter="out">支出</button>
+      <button class="chip" data-filter="in">存入</button>
+    </div>
+
+    <div id="txList"></div>
+    <div style="text-align:center;margin-top:8px">
+      <button class="link-btn" onclick="resetData()">重設為預設資料</button>
+    </div>
+  </section>
+
+  <!-- 詳情頁 -->
+  <section id="detailView" class="view">
+    <div class="card">
+      <p class="acct-name">活期儲蓄存款</p>
+      <p class="acct-no">072301854271</p>
+    </div>
+    <div class="card" id="detailCard"></div>
+  </section>
+
+  <!-- 新增明細頁 -->
+  <section id="transferView" class="view">
+    <div class="card">
+      <label>收支</label>
+      <div class="filters" style="margin:0">
+        <button type="button" class="chip dir active" data-dir="out">支出</button>
+        <button type="button" class="chip dir" data-dir="in">存入</button>
+      </div>
+      <label for="fType">交易類型</label>
+      <input id="fType" list="typeList" placeholder="例如 網銀轉帳（可自行輸入）">
+      <datalist id="typeList">
+        <option value="網銀轉帳"><option value="跨行轉入"><option value="薪資轉入">
+        <option value="ATM提款"><option value="ATM存款"><option value="信用卡扣繳">
+        <option value="消費扣款"><option value="利息存入"><option value="手續費">
+      </datalist>
+      <label for="fAmt">金額</label>
+      <input id="fAmt" type="number" min="1" placeholder="例如 377">
+      <label for="fTime">交易時間</label>
+      <input id="fTime" type="datetime-local">
+      <label for="fPost">帳務日</label>
+      <input id="fPost" type="date">
+      <label for="fBank">對方銀行代碼（選填）</label>
+      <input id="fBank" inputmode="numeric" maxlength="3" placeholder="例如 999">
+      <label for="fAcct">對方帳號（選填）</label>
+      <input id="fAcct" inputmode="numeric" placeholder="例如 0000987654321">
+      <label for="fName">對方姓名（選填）</label>
+      <input id="fName" placeholder="例如 陳小明">
+      <label for="fNote">備註（選填）</label>
+      <input id="fNote" maxlength="20" placeholder="例如 午餐">
+      <div class="error" id="fError"></div>
+      <button class="primary" onclick="submitTransfer()">新增明細</button>
+    </div>
+  </section>
+
+  <button id="fab" class="fab" onclick="goTransfer()">＋ 新增明細</button>
+</div>
+
+<script>
+// ---------- 預設資料（全部虛構） ----------
+const OPENING_BALANCE = 52000;
+const DEFAULT_TX = [
+  { id: 1, type: "薪資轉入",  amount:  38000, time: "2026-11-05 09:12", bank: "888", acct: "0000112233445", name: "範例股份有限公司", note: "11月薪資", postDate: "2026-11-05" },
+  { id: 2, type: "網銀轉帳",  amount:   -377, time: "2026-11-28 18:52", bank: "999", acct: "0000987654321",  name: "陳小明", note: "",        postDate: "2026-11-30" },
+  { id: 3, type: "ATM提款",   amount:  -2000, time: "2026-11-29 12:03", bank: "",    acct: "",               name: "",       note: "",        postDate: "2026-11-29" },
+  { id: 4, type: "信用卡扣繳", amount:  -8650, time: "2026-12-01 00:30", bank: "888", acct: "",              name: "",       note: "11月帳單", postDate: "2026-12-01" },
+  { id: 5, type: "網銀轉帳",  amount:  -1200, time: "2026-12-03 20:15", bank: "777", acct: "0000555566667",  name: "林美玲", note: "聚餐分帳", postDate: "2026-12-04" },
+  { id: 6, type: "跨行轉入",  amount:    600, time: "2026-12-05 10:41", bank: "999", acct: "0000222233334",  name: "王大同", note: "還錢",     postDate: "2026-12-05" },
+];
+const BANK_NAMES = { "999": "模擬銀行", "888": "範例銀行", "777": "測試信用合作社" };
+const STORE_KEY = "mockBankTx";
+
+let txs = load();
+let filter = "all";
+
+function load() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (Array.isArray(saved)) return saved;
+  } catch (e) {}
+  return structuredClone(DEFAULT_TX);
+}
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(txs)); }
+
+// ---------- 工具 ----------
+const money = n => (n < 0 ? "–" : "+") + "$" + Math.abs(n).toLocaleString();
+const slash = s => s.replaceAll("-", "/");
+const maskName = n => n.length <= 1 ? n : n.length === 2 ? n[0] + "＊" : n[0] + "＊".repeat(n.length - 2) + n[n.length - 1];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const balance = () => OPENING_BALANCE + txs.reduce((s, t) => s + t.amount, 0);
+
+// ---------- 畫面切換 ----------
+function show(view, title, back) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  document.getElementById(view).classList.add("active");
+  document.getElementById("pageTitle").textContent = title;
+  document.getElementById("backBtn").classList.toggle("hidden", !back);
+  document.getElementById("fab").style.display = view === "listView" ? "block" : "none";
+  window.scrollTo(0, 0);
+}
+function goList() { renderList(); show("listView", "帳戶明細", false); }
+let newDir = "out";
+function nowParts() {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  const day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  return { day, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+}
+function setDir(dir) {
+  newDir = dir;
+  document.querySelectorAll(".chip.dir").forEach(b => b.classList.toggle("active", b.dataset.dir === dir));
+}
+function goTransfer() {
+  ["fType", "fBank", "fAcct", "fName", "fAmt", "fNote"].forEach(id => document.getElementById(id).value = "");
+  const n = nowParts();
+  document.getElementById("fTime").value = `${n.day}T${n.time}`;
+  document.getElementById("fPost").value = n.day;
+  document.getElementById("fError").textContent = "";
+  setDir("out");
+  show("transferView", "新增明細", true);
+}
+
+// ---------- 列表 ----------
+function renderList() {
+  document.getElementById("balance").textContent = "$" + balance().toLocaleString();
+  const items = txs
+    .filter(t => filter === "all" || (filter === "out" ? t.amount < 0 : t.amount > 0))
+    .sort((a, b) => b.time.localeCompare(a.time));
+
+  const box = document.getElementById("txList");
+  if (!items.length) { box.innerHTML = '<div class="card empty">沒有符合的交易</div>'; return; }
+
+  // 依日期分組
+  const groups = {};
+  items.forEach(t => (groups[t.time.slice(0, 10)] ||= []).push(t));
+  box.innerHTML = Object.entries(groups).map(([day, list]) => `
+    <div class="date-group">${slash(day)}</div>
+    <div class="card list" style="padding:0">
+      ${list.map(t => `
+        <div class="tx" onclick="openDetail(${t.id})">
+          <div>
+            <div class="tx-title">${esc(t.type)}</div>
+            <div class="tx-sub">${t.time.slice(11)}${t.name ? " · " + esc(maskName(t.name)) : ""}</div>
+          </div>
+          <div class="amt ${t.amount > 0 ? "in" : ""}">${money(t.amount)}</div>
+        </div>`).join("")}
+    </div>`).join("");
+}
+
+// ---------- 詳情（仿照截圖版面） ----------
+function openDetail(id) {
+  const t = txs.find(x => x.id === id);
+  if (!t) return;
+  const lines = [];
+  if (t.acct) lines.push((t.bank ? `(${esc(t.bank)})` : "") + esc(t.acct));
+  else if (t.bank) lines.push(`(${esc(t.bank)})${BANK_NAMES[t.bank] || ""}`);
+  if (t.name) lines.push(esc(maskName(t.name)));
+  const info = lines.length ? lines.join("<br>") : "—";
+
+  document.getElementById("detailCard").innerHTML = `
+    <div class="detail-head">
+      <div class="detail-title">${esc(t.type)}</div>
+      <div class="detail-amt ${t.amount > 0 ? "amt in" : ""}">${money(t.amount)}</div>
+    </div>
+    <div class="detail-time">${slash(t.time)}</div>
+    <hr class="dash">
+    <div class="row"><span class="k">交易資訊</span><span class="v">${info}</span></div>
+    <div class="row"><span class="k">備註</span><span class="v">${t.note ? esc(t.note) : "無"}</span></div>
+    <div class="row"><span class="k">帳務日</span><span class="v">${slash(t.postDate)}</span></div>
+    <div class="row"><span class="k">交易後餘額</span><span class="v">$${balanceAfter(t).toLocaleString()}</span></div>
+    <div style="text-align:right;margin-top:8px"><button class="link-btn" onclick="deleteTx(${t.id})">刪除這筆明細</button></div>`;
+  show("detailView", "交易明細", true);
+}
+function balanceAfter(target) {
+  const sorted = [...txs].sort((a, b) => a.time.localeCompare(b.time));
+  let bal = OPENING_BALANCE;
+  for (const t of sorted) { bal += t.amount; if (t.id === target.id) break; }
+  return bal;
+}
+
+// ---------- 新增明細 ----------
+function submitTransfer() {
+  const val  = id => document.getElementById(id).value.trim();
+  const type = val("fType") || (newDir === "out" ? "網銀轉帳" : "跨行轉入");
+  const amt  = Number(val("fAmt"));
+  const time = val("fTime");
+  const post = val("fPost");
+  const bank = val("fBank"), acct = val("fAcct"), name = val("fName"), note = val("fNote");
+  const err  = document.getElementById("fError");
+
+  if (!Number.isInteger(amt) || amt <= 0) return err.textContent = "金額需為正整數";
+  if (!time) return err.textContent = "請選擇交易時間";
+  if (!post) return err.textContent = "請選擇帳務日";
+  if (bank && !/^\d{3}$/.test(bank)) return err.textContent = "銀行代碼需為 3 位數字";
+  if (acct && !/^\d{6,16}$/.test(acct)) return err.textContent = "帳號需為 6–16 位數字";
+
+  const tx = {
+    id: Math.max(0, ...txs.map(t => t.id)) + 1,
+    type, amount: newDir === "out" ? -amt : amt,
+    time: time.replace("T", " "),
+    bank, acct, name, note, postDate: post,
+  };
+  txs.push(tx); save();
+  openDetail(tx.id);
+}
+
+function deleteTx(id) {
+  if (!confirm("確定要刪除這筆明細嗎？")) return;
+  txs = txs.filter(t => t.id !== id); save(); goList();
+}
+
+function resetData() {
+  if (!confirm("確定要清除新增的交易，恢復預設資料嗎？")) return;
+  txs = structuredClone(DEFAULT_TX); save(); renderList();
+}
+
+// ---------- 篩選按鈕 ----------
+document.querySelectorAll(".chip[data-filter]").forEach(btn => btn.addEventListener("click", () => {
+  document.querySelectorAll(".chip[data-filter]").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  filter = btn.dataset.filter;
+  renderList();
+}));
+document.querySelectorAll(".chip.dir").forEach(btn => btn.addEventListener("click", () => setDir(btn.dataset.dir)));
+
+renderList();
+</script>
+</body>
+</html>
